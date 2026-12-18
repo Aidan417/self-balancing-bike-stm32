@@ -68,7 +68,7 @@ typedef long  int			int32;
 typedef short int			int16;
 typedef struct PID_new
 {
-	float SumError;	//Îó²îÀÛ¼Æ	
+	float SumError;	//è¯¯å·®ç´¯è®¡	
 	int32 LastError;	//Error[-1]
 	int32 PrevError;	//Error[-2]	
 	int32 LastData;	//Speed[-1]

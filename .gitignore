@@ -1,0 +1,19 @@
+# Keil MDK build output
+MDK-ARM/*/
+!MDK-ARM/RTE/
+!MDK-ARM/DebugConfig/
+*.o
+*.d
+*.crf
+*.axf
+*.hex
+*.map
+*.lnp
+*.dep
+*.lst
+*.htm
+*.Bak
+*.bak
+*.sct
+# Keil per-user settings
+*.uvguix.*

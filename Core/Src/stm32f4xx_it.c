@@ -68,12 +68,12 @@ typedef short int			int16;
 
 int32 PID_Realize(PID_new *sptr, float *PID_new, int32 NowData, int32 Point)
 {
-	//µ±Ç°Îó²î£¬¶¨ÒåÎª¼Ä´æÆ÷±äÁ¿£¬Ö»ÄÜÓÃÓÚÕûÐÍºÍ×Ö·ûÐÍ±äÁ¿£¬Ìá¸ßÔËËãËÙ¶È
-	int32 iError,	// µ±Ç°Îó²î
-		 Realize;	// ×îºóµÃ³öµÄÊµ¼ÊÔöÁ¿
+	//å½“å‰è¯¯å·®ï¼Œå®šä¹‰ä¸ºå¯„å­˜å™¨å˜é‡ï¼Œåªèƒ½ç”¨äºŽæ•´åž‹å’Œå­—ç¬¦åž‹å˜é‡ï¼Œæé«˜è¿ç®—é€Ÿåº¦
+	int32 iError,	// å½“å‰è¯¯å·®
+		 Realize;	// æœ€åŽå¾—å‡ºçš„å®žé™…å¢žé‡
 
-	iError = Point - NowData;	// ¼ÆËãµ±Ç°Îó²î
-	sptr->SumError += PID_new[KI] * iError;	// Îó²î»ý·Ö
+	iError = Point - NowData;	// è®¡ç®—å½“å‰è¯¯å·®
+	sptr->SumError += PID_new[KI] * iError;	// è¯¯å·®ç§¯åˆ†
 	if (sptr->SumError >= PID_new[KT])
 	{
 		sptr->SumError = PID_new[KT];
@@ -86,31 +86,31 @@ int32 PID_Realize(PID_new *sptr, float *PID_new, int32 NowData, int32 Point)
 	Realize = PID_new[KP] * iError
 			+ sptr->SumError
 			+ PID_new[KD] * (iError - sptr->LastError);
-	sptr->PrevError = sptr->LastError;	// ¸üÐÂÇ°´ÎÎó²î
-	sptr->LastError = iError;		  	// ¸üÐÂÉÏ´ÎÎó²î
-	sptr->LastData  = NowData;			// ¸üÐÂÉÏ´ÎÊý¾Ý
+	sptr->PrevError = sptr->LastError;	// æ›´æ–°å‰æ¬¡è¯¯å·®
+	sptr->LastError = iError;		  	// æ›´æ–°ä¸Šæ¬¡è¯¯å·®
+	sptr->LastData  = NowData;			// æ›´æ–°ä¸Šæ¬¡æ•°æ®
 
-	return Realize;	// ·µ»ØÊµ¼ÊÖµ
+	return Realize;	// è¿”å›žå®žé™…å€¼
 }
 int32 PID_Increase(PID_new *sptr, float *PID, int32 NowData, int32 Point)
 {
-	//µ±Ç°Îó²î£¬¶¨ÒåÎª¼Ä´æÆ÷±äÁ¿£¬Ö»ÄÜÓÃÓÚÕûÐÍºÍ×Ö·ûÐÍ±äÁ¿£¬Ìá¸ßÔËËãËÙ¶È
-	int32 iError,	//µ±Ç°Îó²î
-		Increase;	//×îºóµÃ³öµÄÊµ¼ÊÔöÁ¿
+	//å½“å‰è¯¯å·®ï¼Œå®šä¹‰ä¸ºå¯„å­˜å™¨å˜é‡ï¼Œåªèƒ½ç”¨äºŽæ•´åž‹å’Œå­—ç¬¦åž‹å˜é‡ï¼Œæé«˜è¿ç®—é€Ÿåº¦
+	int32 iError,	//å½“å‰è¯¯å·®
+		Increase;	//æœ€åŽå¾—å‡ºçš„å®žé™…å¢žé‡
 
-	iError = Point - NowData;	// ¼ÆËãµ±Ç°Îó²î
+	iError = Point - NowData;	// è®¡ç®—å½“å‰è¯¯å·®
 
 	Increase =  PID[KP] * (iError - sptr->LastError)
 			  + PID[KI] * iError
 			  + PID[KD] * (iError - 2 * sptr->LastError + sptr->PrevError);
 	
-	sptr->PrevError = sptr->LastError;	// ¸üÐÂÇ°´ÎÎó²î
-	sptr->LastError = iError;		  	// ¸üÐÂÉÏ´ÎÎó²î
-	sptr->LastData  = NowData;			// ¸üÐÂÉÏ´ÎÊý¾Ý
+	sptr->PrevError = sptr->LastError;	// æ›´æ–°å‰æ¬¡è¯¯å·®
+	sptr->LastError = iError;		  	// æ›´æ–°ä¸Šæ¬¡è¯¯å·®
+	sptr->LastData  = NowData;			// æ›´æ–°ä¸Šæ¬¡æ•°æ®
 	
-	return Increase;	// ·µ»ØÔöÁ¿
+	return Increase;	// è¿”å›žå¢žé‡
 }
-int32 range_protect(int32 duty, int32 min, int32 max)//ÏÞ·ù±£»¤
+int32 range_protect(int32 duty, int32 min, int32 max)//é™å¹…ä¿æŠ¤
 {
 	if (duty >= max)
 	{
