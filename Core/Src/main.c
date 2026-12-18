@@ -38,6 +38,14 @@
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
+/* Frame length sent by the vision board over USART2. Only bytes 0 (reverse flag)
+ * and 1 (steering angle) are used; the buffer must still hold the full frame,
+ * because HAL writes VISION_FRAME_LEN bytes into it. */
+#define VISION_FRAME_LEN   8
+/* Servo PWM counts per degree of steering. The original code wrote 65/9, which is
+ * integer division in C and evaluates to 7; 7 is the value the bike was tuned with,
+ * so it is kept explicitly. */
+#define SERVO_PWM_PER_DEG  7
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -58,16 +66,16 @@ float low_pass_filter2(float value);
 PID_new Angle_PID, Ang_Vel_PID,MOTOR1_PID;
 extern uint8_t pData;
 extern uint8_t pData1;
-extern uint8_t delivery_data[2];
+extern uint8_t delivery_data[VISION_FRAME_LEN];
 static raw_t raw = {0};             /* IMU stram read/control struct */
 static uint8_t decode_succ;
-uint8_t Speed_Flag;      //µç»úËÙ¶È»·
-uint8_t CH100_Flag;     //¶ÁÍÓÂÝÒÇ
-uint8_t Balance_Flag_2;  //½ÇËÙ¶È
-uint8_t Circle_Flag;    //½Ç¼ÓËÙ¶È
+uint8_t Speed_Flag;      //ç”µæœºé€Ÿåº¦çŽ¯
+uint8_t CH100_Flag;     //è¯»é™€èžºä»ª
+uint8_t Balance_Flag_2;  //è§’é€Ÿåº¦
+uint8_t Circle_Flag;    //è§’åŠ é€Ÿåº¦
 uint8_t i;
 uint8_t ch;
-float pitch;//ÇãÐ±¶È
+float pitch;//å€¾æ–œåº¦
 float Tar_Ang_Vel_Y;
 float Target_Angle_Y;
 int16 Speed_Now;
@@ -81,14 +89,14 @@ int dflag = 0;
 
  
 int16 Target_Speed=0;
-int16 servopwm_mid = 1529;//¶æ»úÖÐÖµpwm
-int Angel=0;//´«ÊäµÄ½Ç¶ÈÖµ
-int16 servopwm = 1529;//µ±Ç°¶æ»úpwm
+int16 servopwm_mid = 1529;//èˆµæœºä¸­å€¼pwm
+int Angel=0;//ä¼ è¾“çš„è§’åº¦å€¼
+int16 servopwm = 1529;//å½“å‰èˆµæœºpwm
 
-int16 Back_speed = 599;//ºóÂÖËÙ¶È
-int Flag_Back_speed=0;//ºóÂÖ±êÖ¾Î»
+int16 Back_speed = 599;//åŽè½®é€Ÿåº¦
+int Flag_Back_speed=0;//åŽè½®æ ‡å¿—ä½
 
-int16 GYRO_Real_Y;//½ÇËÙ¶È
+int16 GYRO_Real_Y;//è§’é€Ÿåº¦
 int16 Last_GYRO_Real_Y;
 float Theory_Duty;
 
@@ -155,10 +163,10 @@ int main(void)
   /* USER CODE BEGIN 2 */
 	
 	HAL_GPIO_WritePin(GPIOD,GPIO_PIN_3,GPIO_PIN_RESET);
-	HAL_TIM_Encoder_Start(&htim4, TIM_CHANNEL_ALL);			 //¿ªÆô±àÂëÆ÷Ä£Ê½ 
-  HAL_TIM_Base_Start_IT(&htim4);                  		 //¿ªÆô±àÂëÆ÷µÄÖÐ¶Ï
+	HAL_TIM_Encoder_Start(&htim4, TIM_CHANNEL_ALL);			 //å¼€å¯ç¼–ç å™¨æ¨¡å¼ 
+  HAL_TIM_Base_Start_IT(&htim4);                  		 //å¼€å¯ç¼–ç å™¨çš„ä¸­æ–­
   HAL_TIM_Base_Start_IT(&htim3); 
-  HAL_TIM_Base_Start_IT(&htim13);											 //¿ªÆô¶¨Ê±Æ÷µÄÖÐ¶Ï
+  HAL_TIM_Base_Start_IT(&htim13);											 //å¼€å¯å®šæ—¶å™¨çš„ä¸­æ–­
 	HAL_UART_Receive_IT( &huart3, &pData, 1);
 	HAL_UART_Receive_IT( &huart2, &pData1, 1);
 	HAL_TIM_Base_Start_IT(&htim1);
@@ -251,7 +259,7 @@ PUTCHAR_PROTOTYPE
 
 uint8_t pData = 0;
 uint8_t pData1 = 0;
-uint8_t delivery_data[2] = {0,0};
+uint8_t delivery_data[VISION_FRAME_LEN] = {0};
 void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 {
 	if( huart == &huart3 )
@@ -265,17 +273,18 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 	
 	if( huart == &huart2)
 	{
-		HAL_UART_Receive_IT(&huart2, delivery_data, 8);
-		Angel = delivery_data[1]; 
+		/* Copy the fields out first, then re-arm reception into the same buffer. */
+		Angel = delivery_data[1];
 		Flag_Back_speed = delivery_data[0];
+		HAL_UART_Receive_IT(&huart2, delivery_data, VISION_FRAME_LEN);
 		if(Angel>127)Angel = Angel-255;
-		servopwm = servopwm_mid - (int16)(65/9 * Angel);   
+		servopwm = servopwm_mid - (int16)(SERVO_PWM_PER_DEG * Angel);   
 		__HAL_TIM_SET_COMPARE(&htim13, TIM_CHANNEL_1, servopwm);
 		if(Flag_Back_speed)
 			__HAL_TIM_SET_COMPARE(&htim3, TIM_CHANNEL_3, Back_speed);
  
 		if(!Flag_Back_speed)
-			__HAL_TIM_SET_COMPARE(&htim3, TIM_CHANNEL_3, 499);//½ÓÊÕ¹¤¿Ø»úÖ¸Áî
+			__HAL_TIM_SET_COMPARE(&htim3, TIM_CHANNEL_3, 499);//æŽ¥æ”¶å·¥æŽ§æœºæŒ‡ä»¤
 	}
 }
 
@@ -286,7 +295,7 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
   if(htim->Instance == htim1.Instance)
   {
 			i++;
-			if(Speed_Now>Max_Speed||Speed_Now<-Max_Speed)   //×ªËÙ¹ý¿ì±£»¤
+			if(Speed_Now>Max_Speed||Speed_Now<-Max_Speed)   //è½¬é€Ÿè¿‡å¿«ä¿æŠ¤
 				{
 					while(1)
 					{ 
@@ -302,17 +311,17 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 		{
 		  Balance_Flag_2=1;
 		}
-		if(i%17==0)																			//¶ÁÈ¡±àÂëÆ÷
+		if(i%17==0)																			//è¯»å–ç¼–ç å™¨
 		{	  
 			int16 zj;	
-			zj = __HAL_TIM_GetCounter(&htim4);							//»ñÈ¡¼ÆÊýÖµ
-			__HAL_TIM_SetCounter(&htim4, 0);								//Çå¿Õ¼ÆÊýÖµ
+			zj = __HAL_TIM_GetCounter(&htim4);							//èŽ·å–è®¡æ•°å€¼
+			__HAL_TIM_SetCounter(&htim4, 0);								//æ¸…ç©ºè®¡æ•°å€¼
 			if(zj>=5000)
 				{
 					zj=zj-10000;
 				}
       Speed_Now = zj;
-			//printf("%d\r\n", zj);//Êä³ö×ªËÙ			
+			//printf("%d\r\n", zj);//è¾“å‡ºè½¬é€Ÿ			
     }
 //			if(CH100_Flag)
 //			{
@@ -320,7 +329,7 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 //			GYRO_Real_Y=(int16)(-((float)raw.imu[0].gyr[1]+4)/16.4f);
 //		  GYRO_Real_Y=GYRO_Real_Y*0.7f+Last_GYRO_Real_Y*0.3f;			
 //			}
-		if(Speed_Flag)//ËÙ¶È»·
+		if(Speed_Flag)//é€Ÿåº¦çŽ¯
 		{
 			Speed_Flag=0;
 			Speed_control = PID_Realize(&MOTOR1_PID, MOTOR1, Speed_Now, Target_Speed);			
@@ -328,14 +337,14 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 			//Speed_control = range_protect(Speed_control, -200, 200);		
 			Target_Angle_Y = Speed_control+Zero_Angle;
 		}     	
-		if(Balance_Flag_2)//½Ç¶È»·
+		if(Balance_Flag_2)//è§’åº¦çŽ¯
 		{
 			Balance_Flag_2=0;
 			Tar_Ang_Vel_Y = PID_Realize(&Angle_PID, Angle,pitch ,Target_Angle_Y);
 			//Tar_Ang_Vel_Y = range_protect(Tar_Ang_Vel_Y,-250,250);
 			//Tar_Ang_Vel_Y=-Tar_Ang_Vel_Y;
 		}		
-	  if(i%3==0)//½ÇËÙ¶È»·
+	  if(i%3==0)//è§’é€Ÿåº¦çŽ¯
 		{
 		Theory_Duty = PID_Realize(&Ang_Vel_PID, Ang_Vel,10*(raw.imu[0].gyr[0]),Tar_Ang_Vel_Y);
 		//Theory_Duty = PID_Realize(&Ang_Vel_PID, Ang_Vel,10*(raw.imu[0].gyr[0]),0);			
